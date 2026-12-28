@@ -18,7 +18,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 public final class SessionCards {
@@ -39,7 +38,7 @@ public final class SessionCards {
 
     public static void move(Connection key, int index) {
         if (ORDER.remove(key)) {
-            ORDER.add(Mth.clamp(index, 0, ORDER.size()), key);
+            ORDER.add(Math.clamp(index, 0, ORDER.size()), key);
         }
     }
 

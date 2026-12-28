@@ -44,7 +44,7 @@ public final class ServerListPin {
             return false;
         }
         MultisessionConfig.togglePin(server.name, server.ip);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
         return true;
     }
 

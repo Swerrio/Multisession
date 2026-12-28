@@ -66,7 +66,7 @@ public class MultisessionClient implements ClientModInitializer {
             sessionsButton.setMessage(sessions > 0
                     ? Component.translatable("multisession.button.sessions", sessions)
                     : Component.translatable("multisession.screen.title"));
-            sessionsButton.visible = offered;
+            sessionsButton.setVisible(offered);
             Button shown = sessionsButton;
             keepClear(screen, shown);
             ScreenEvents.afterTick(screen).register(tickedScreen -> keepClear(tickedScreen, shown));
@@ -91,7 +91,7 @@ public class MultisessionClient implements ClientModInitializer {
 
     private static @Nullable AbstractWidget blocker(Screen screen, AbstractWidget widget) {
         for (GuiEventListener child : screen.children()) {
-            if (child != widget && child instanceof AbstractWidget other && other.visible
+            if (child != widget && child instanceof AbstractWidget other && other.isVisible()
                     && other.getX() < widget.getRight() && widget.getX() < other.getRight()
                     && other.getY() < widget.getBottom() && widget.getY() < other.getBottom()) {
                 return other;

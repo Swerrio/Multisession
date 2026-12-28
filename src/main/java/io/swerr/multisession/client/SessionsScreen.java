@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -31,7 +32,6 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -83,11 +83,10 @@ public class SessionsScreen extends Screen {
 
         this.layout = new HeaderAndFooterLayout(this);
         this.tabBar = MenuTabBar.builder(this.tabManager, this.width)
-                .addTabs(
-                        new GridTab(SESSIONS_TAB),
-                        new ScrollTab(QUICK_TAB, quickContent()),
-                        new ScrollTab(ADDRESS_TAB, addressContent()),
-                        new ScrollTab(SETTINGS_TAB, settingsContent()))
+                .addTab(SESSIONS_TAB, new GridTab())
+                .addTab(QUICK_TAB, new ScrollTab(quickContent()))
+                .addTab(ADDRESS_TAB, new ScrollTab(addressContent()))
+                .addTab(SETTINGS_TAB, new ScrollTab(settingsContent()))
                 .build();
         this.addRenderableWidget(this.tabBar);
         this.layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).width(200).build());
@@ -134,20 +133,20 @@ public class SessionsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         float shake = this.grid.shake();
         graphics.pose().pushMatrix();
         if (shake > 0.0F) {
             graphics.pose().translate((this.random.nextFloat() * 2.0F - 1.0F) * shake, (this.random.nextFloat() * 2.0F - 1.0F) * shake);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, a);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, Screen.FOOTER_SEPARATOR, 0, this.height - this.layout.getFooterHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
+        super.extractRenderState(graphics);
+        graphics.blit(GuiPipeline.TEXTURED, Screen.FOOTER_SEPARATOR, 0, this.height - this.layout.getFooterHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
         graphics.pose().popMatrix();
     }
 
     @Override
     protected void extractMenuBackground(GuiGraphicsExtractor graphics) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, CreateWorldScreen.TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, this.layout.getHeaderHeight(), 16, 16);
+        graphics.blit(GuiPipeline.TEXTURED, CreateWorldScreen.TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, this.layout.getHeaderHeight(), 16, 16);
         this.extractMenuBackground(graphics, 0, this.layout.getHeaderHeight(), this.width, this.height);
     }
 
@@ -325,17 +324,7 @@ public class SessionsScreen extends Screen {
 
     private final class GridTab implements Tab {
 
-        private final Component title;
         private final FrameLayout layout = new FrameLayout();
-
-        private GridTab(Component title) {
-            this.title = title;
-        }
-
-        @Override
-        public Component getTabTitle() {
-            return title;
-        }
 
         @Override
         public Component getTabExtraNarration() {
@@ -360,18 +349,11 @@ public class SessionsScreen extends Screen {
 
     private final class ScrollTab implements Tab {
 
-        private final Component title;
         private final ScrollableLayout scroll;
 
-        private ScrollTab(Component title, Layout content) {
-            this.title = title;
+        private ScrollTab(Layout content) {
             content.arrangeElements();
             this.scroll = new ScrollableLayout(SessionsScreen.this.minecraft, content, 100);
-        }
-
-        @Override
-        public Component getTabTitle() {
-            return title;
         }
 
         @Override

@@ -2,6 +2,7 @@ package io.swerr.multisession.client;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -12,7 +13,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -24,8 +25,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -157,9 +160,10 @@ public final class SessionWarp {
             return;
         }
         if (pipeline == null) {
-            pipeline = RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+            pipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .withLocation(Identifier.fromNamespaceAndPath(MultisessionClient.MOD_ID, "pipeline/warp"))
-                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
                     .withFragmentShader(Identifier.fromNamespaceAndPath(MultisessionClient.MOD_ID, "post/warp"))
                     .withBindGroupLayout(BindGroupLayout.builder()
                             .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -168,7 +172,7 @@ public final class SessionWarp {
                     .withColorTargetState(ColorTargetState.DEFAULT)
                     .build();
         }
-        if (RenderSystem.getCompiledPipelineNullable(pipeline) == null) {
+        if (RenderSystem.getCompiledPipelineNullable(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0)) == null) {
             pipelineFailed = true;
             LOGGER.error("Session switch effect is off: its shader did not compile");
             return;
@@ -196,8 +200,8 @@ public final class SessionWarp {
                     .putFloat(minecraft.options.screenEffectScale().get().floatValue())
                     .putFloat(phase == Phase.ARRIVAL ? 1.0F : 0.0F);
         }
-        try (RenderPass pass = encoder.createRenderPass(() -> "Multisession warp", colorView, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+        try (RenderPass pass = encoder.createRenderPass(() -> "Multisession warp", RenderPassLayouts.COLOR_ONLY, colorView, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("WarpConfig", uniforms.currentBuffer());
             pass.setUniform("InSampler", sceneCopy.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
@@ -208,7 +212,7 @@ public final class SessionWarp {
 
     private static void playSound(Minecraft minecraft, SoundEvent sound) {
         if (MultisessionConfig.get(MultisessionConfig.Option.WARP_SOUND)) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, 0.8F));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0F, 0.8F));
         }
     }
 

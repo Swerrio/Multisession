@@ -1,5 +1,6 @@
 ## 1.1.0
 
+* Added support for Minecraft 26.4 and 26.4.1
 * The Sessions tab shows each session as a card with the last frame of the world where you left it
 * Cards show live health, hunger, ping and unread chat, and how long ago you left the session
 * A card flashes red while your player is being hurt in the background

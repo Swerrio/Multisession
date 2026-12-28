@@ -32,10 +32,10 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
     private ServerData serverData;
 
     @Inject(method = "extractContent", at = @At("TAIL"))
-    private void multisession$extractPin(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick, CallbackInfo ci) {
+    private void multisession$extractPin(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
         boolean selected = ((JoinMultiplayerScreenAccessor) this.screen).multisession$serverSelectionList().getSelected() == (Object) this;
         ServerListPin.extract(graphics, this.minecraft.font, this.serverData, getContentX() + 35, getContentY() + 1,
-                mouseX, mouseY, hovered || selected);
+                graphics.mouseX(), graphics.mouseY(), hovered || selected);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

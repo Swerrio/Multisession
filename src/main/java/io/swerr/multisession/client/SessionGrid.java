@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.narration.NarratedElementType;
@@ -23,12 +24,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -174,7 +175,9 @@ final class SessionGrid extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         long now = System.nanoTime();
         advance(now);
         List<Card> cards = cards();
@@ -224,7 +227,7 @@ final class SessionGrid extends AbstractWidget {
                 holding = true;
                 holdStart = now;
                 stopSounds();
-                chargeSound = SimpleSoundInstance.forUI(CHARGE_SOUND, 1.0F, 0.6F);
+                chargeSound = SimpleSoundInstance.forUI(Holder.direct(CHARGE_SOUND), 1.0F, 0.6F);
                 minecraft.getSoundManager().play(chargeSound);
             }
             case PIN -> {
@@ -309,7 +312,7 @@ final class SessionGrid extends AbstractWidget {
         if (contentHeight <= this.height) {
             return false;
         }
-        scroll = Mth.clamp(scroll - (int) (scrollY * 24.0), 0, contentHeight - this.height);
+        scroll = Math.clamp(scroll - (int) (scrollY * 24.0), 0, contentHeight - this.height);
         return true;
     }
 
@@ -323,7 +326,7 @@ final class SessionGrid extends AbstractWidget {
             holdProgress = Math.min(1.0F, holdProgress + elapsed / HOLD_NANOS);
             if (holdProgress >= 1.0F) {
                 stopSounds();
-                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(CLOSE_SOUND, 1.0F, 0.8F));
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(CLOSE_SOUND), 1.0F, 0.8F));
                 collapseKey = holdKey;
                 collapseStart = now;
                 impulseStart = now;
@@ -406,7 +409,7 @@ final class SessionGrid extends AbstractWidget {
     }
 
     private void click() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
     }
 
     private List<Card> cards() {
@@ -424,7 +427,7 @@ final class SessionGrid extends AbstractWidget {
             if (from >= 0) {
                 int to = slotAt(cards.size(), dragX, dragY);
                 Card moved = cards.remove(from);
-                cards.add(Mth.clamp(to, 0, cards.size()), moved);
+                cards.add(Math.clamp(to, 0, cards.size()), moved);
             }
         }
         for (LostSession lost : SessionManager.lost()) {
@@ -476,7 +479,7 @@ final class SessionGrid extends AbstractWidget {
             total = rows * cardHeight + (rows - 1) * GAP;
         }
         contentHeight = total;
-        scroll = Mth.clamp(scroll, 0, Math.max(0, total - this.height));
+        scroll = Math.clamp(scroll, 0, Math.max(0, total - this.height));
         int top = this.getY() + Math.max(0, (this.height - total) / 2) - scroll;
 
         List<Placed> result = new ArrayList<>(count);
@@ -694,17 +697,17 @@ final class SessionGrid extends AbstractWidget {
             int rowsLeft = right - 81;
             for (int i = 0; i < 10; i++) {
                 int heartX = rowsLeft + i * 8;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_CONTAINER, heartX, stripY + 3, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, HEART_CONTAINER, heartX, stripY + 3, 9, 9);
                 if (halves >= i * 2 + 2) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL, heartX, stripY + 3, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, HEART_FULL, heartX, stripY + 3, 9, 9);
                 } else if (halves == i * 2 + 1) {
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_HALF, heartX, stripY + 3, 9, 9);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, HEART_HALF, heartX, stripY + 3, 9, 9);
                 }
                 int foodX = right - 9 - i * 8;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                graphics.blitSprite(GuiPipeline.TEXTURED,
                         food >= i * 2 + 2 ? FOOD_FULL : food == i * 2 + 1 ? FOOD_HALF : FOOD_EMPTY, foodX, stripY + 13, 9, 9);
             }
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ping, rowsLeft - 14, stripY + 8, 10, 8);
+            graphics.blitSprite(GuiPipeline.TEXTURED, ping, rowsLeft - 14, stripY + 8, 10, 8);
             pingTooltip(graphics, latency, rowsLeft - 14, stripY + 8, mouseX, mouseY);
             return 81 + 14;
         }
@@ -713,11 +716,11 @@ final class SessionGrid extends AbstractWidget {
         int foodX = right - font.width(hunger) - 11;
         int heartX = foodX - 4 - font.width(hearts) - 11;
         int pingX = heartX - 14;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_FULL, heartX, stripY + 8, 9, 9);
+        graphics.blitSprite(GuiPipeline.TEXTURED, HEART_FULL, heartX, stripY + 8, 9, 9);
         graphics.text(font, hearts, heartX + 11, stripY + 9, WHITE, false);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FOOD_FULL, foodX, stripY + 8, 9, 9);
+        graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_FULL, foodX, stripY + 8, 9, 9);
         graphics.text(font, hunger, foodX + 11, stripY + 9, WHITE, false);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ping, pingX, stripY + 8, 10, 8);
+        graphics.blitSprite(GuiPipeline.TEXTURED, ping, pingX, stripY + 8, 10, 8);
         pingTooltip(graphics, latency, pingX, stripY + 8, mouseX, mouseY);
         return right - pingX;
     }
@@ -824,7 +827,7 @@ final class SessionGrid extends AbstractWidget {
 
     private void extractButton(GuiGraphicsExtractor graphics, Component label, int x, int y, int width, boolean enabled, boolean hovered) {
         Identifier sprite = !enabled ? BUTTON_DISABLED : hovered ? BUTTON_HIGHLIGHTED : BUTTON;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, BUTTON_HEIGHT);
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, BUTTON_HEIGHT);
         graphics.centeredText(font, ellipsize(label.getString(), width - 6), x + width / 2, y + 6, enabled ? WHITE : 0xFFA0A0A0);
     }
 
