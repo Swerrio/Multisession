@@ -10,6 +10,13 @@
   "contact": {
     "sources": "https://github.com/Swerrio/Multisession"
   },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.modrinth": "https://modrinth.com/mod/multi-session"
+      }
+    }
+  },
   "license": "MIT",
   "icon": "assets/multisession/icon.png",
   "environment": "client",

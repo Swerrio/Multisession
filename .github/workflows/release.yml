@@ -15,6 +15,7 @@ jobs:
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
       notes: ${{ steps.pick.outputs.notes }}
+      tag: ${{ steps.pick.outputs.tag }}
 
     steps:
       - name: Pick the branches for ${{ github.ref_name }}
@@ -32,6 +33,7 @@ jobs:
               {"branch": "1.19.2", "mc": "1.19.2", "java": "25", "games": "1.19.2"}
             ]
         run: |
+          echo "tag=${GITHUB_REF_NAME%%+*}" >> "$GITHUB_OUTPUT"
           case "$GITHUB_REF_NAME" in
             *+*)
               picked=$(jq -c --arg mc "${GITHUB_REF_NAME#*+}" '[.[] | select(.mc == $mc)]' <<< "$BRANCHES")
@@ -104,7 +106,7 @@ jobs:
           modrinth-id: PC42g0YC
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: |
-            build/libs/!(*-@(dev|sources|javadoc)).jar
+            build/libs/multisession-${{ env.MOD_VERSION }}+${{ env.MC_VERSION }}.jar
           version: ${{ env.MOD_VERSION }}+${{ env.MC_VERSION }}
           name: MC ${{ env.MC_VERSION }} // Multisession ${{ env.MOD_VERSION }}
           version-type: release
@@ -117,12 +119,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: jar-${{ matrix.branch }}
-          path: build/libs/multisession-*.jar
+          path: build/libs/multisession-${{ env.MOD_VERSION }}+${{ env.MC_VERSION }}.jar
           if-no-files-found: error
 
   release:
     name: GitHub release
     needs: [plan, publish]
+    concurrency: github-release-${{ needs.plan.outputs.tag }}
     runs-on: ubuntu-latest
 
     steps:
@@ -137,13 +140,54 @@ jobs:
           path: jars
           merge-multiple: true
 
-      - name: Create the release
+      - name: Add missing jars to the shared release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        shell: python
         run: |
-          find jars -name '*-sources.jar' -delete
-          ls -la jars
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME#v}" \
-            --notes-file CHANGELOG.md \
-            jars/*.jar
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          prefix = "multisession-" + tag.removeprefix("v") + "+"
+          game = re.compile(r"[0-9]+(?:\.[0-9]+)+")
+          jars = Path("jars")
+          pending = {}
+          for jar in jars.glob("*.jar"):
+              if not jar.name.startswith(prefix) or not game.fullmatch(jar.stem[len(prefix):]):
+                  raise ValueError(f"Unexpected release file: {jar}")
+              pending[jar.name] = jar
+          if not pending:
+              raise ValueError("No release jars found")
+
+          pages = subprocess.check_output([
+              "gh", "api", "--paginate", "--slurp", "repos/{owner}/{repo}/releases?per_page=100"
+          ])
+          releases = {r["tag_name"]: r for page in json.loads(pages) for r in page}
+          current = releases.get(tag)
+          existing = {a["name"] for a in current["assets"]} if current else set()
+          for name in existing:
+              pending.pop(name, None)
+
+          # Backfill published ports only. Prefer the current build over a legacy copy.
+          for source, release in releases.items():
+              version, _, mc = source.partition("+")
+              if version != tag or not game.fullmatch(mc) or release["draft"]:
+                  continue
+              name = prefix + mc + ".jar"
+              if name in existing or name in pending:
+                  continue
+              if any(a["name"] == name and a["state"] == "uploaded" for a in release["assets"]):
+                  subprocess.run(["gh", "release", "download", source, "--pattern", name,
+                                  "--dir", str(jars)], check=True)
+                  pending[name] = jars / name
+
+          if not current:
+              subprocess.run(["gh", "release", "create", tag, "--target", os.environ["GITHUB_SHA"],
+                              "--title", tag[1:], "--notes-file", "CHANGELOG.md", *pending.values()], check=True)
+          elif pending:
+              subprocess.run(["gh", "release", "upload", tag, *pending.values()], check=True)
